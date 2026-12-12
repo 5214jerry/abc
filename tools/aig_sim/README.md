@@ -18,6 +18,7 @@
 | `benchmark.cpp` | EPFL benchmark runner，以及 CPU baseline V0 和 V1 |
 | `run_epfl.sh` | 下載測資、編譯、跑 GPU 和 CPU sweep、Nsight 擷取 |
 | `summarize_epfl.py` | 把原始量測整理成中位數、加速比、trace 統計和圖 |
+| `bench/` | 跨資料集的 AIG benchmark suite：下載、轉換、合成電路、結構特徵和 GPU 驗證（見 `bench/README.md`） |
 
 ## 共用格式（和 Member A、C 對齊）
 

@@ -124,22 +124,27 @@ def speedups(rows):
 
 
 def cpu_speedups(rows):
-    """GPU modes against the single-threaded CPU baselines, end to end and kernel only."""
+    """GPU modes against the single-threaded CPU baselines, end to end and kernel only.
+
+    Suite sweeps skip V0 on very large workloads and the levelized GPU kernels when
+    their values do not fit on the device; those cells are left empty.
+    """
     cases = defaultdict(dict)
     for row in rows:
         cases[row["circuit"], int(row["patterns"])][row["mode"]] = row
     table = []
     for (circuit, patterns), modes in sorted(cases.items()):
-        if not all(mode in modes for mode in (*CPU_BASELINES, *GPU_MODES)):
+        if "tiled_pinned" not in modes or not any(cpu in modes for cpu in CPU_BASELINES):
             continue
-        entry = dict(circuit=circuit, patterns=patterns, ands=modes["pattern"]["ands"],
-                     depth=modes["pattern"]["depth"])
-        entry.update({f"{cpu}_ms": modes[cpu]["wall_ms"] for cpu in CPU_BASELINES})
+        entry = dict(circuit=circuit, patterns=patterns, ands=modes["tiled_pinned"]["ands"],
+                     depth=modes["tiled_pinned"]["depth"])
+        entry.update({f"{cpu}_ms": modes[cpu]["wall_ms"] if cpu in modes else "" for cpu in CPU_BASELINES})
         for gpu in GPU_MODES:
-            entry[f"{gpu}_ms"] = modes[gpu]["wall_ms"]
+            entry[f"{gpu}_ms"] = modes[gpu]["wall_ms"] if gpu in modes else ""
             for cpu in CPU_BASELINES:
-                entry[f"{gpu}_vs_{cpu}"] = modes[cpu]["wall_ms"] / modes[gpu]["wall_ms"]
-                entry[f"{gpu}_kernel_vs_{cpu}"] = modes[cpu]["wall_ms"] / modes[gpu]["kernel_ms"]
+                both = gpu in modes and cpu in modes
+                entry[f"{gpu}_vs_{cpu}"] = modes[cpu]["wall_ms"] / modes[gpu]["wall_ms"] if both else ""
+                entry[f"{gpu}_kernel_vs_{cpu}"] = modes[cpu]["wall_ms"] / modes[gpu]["kernel_ms"] if both else ""
         table.append(entry)
     return table
 
@@ -161,6 +166,12 @@ def plot_latency(rows, output):
                 ("tiled_pinned", "Tiled, pinned", "#f2a600", "^"))
     present = {row["mode"] for row in rows}
     variants = [variant for variant in variants if variant[0] in present]
+    # Suite sweeps name circuits family/name.
+    names = {row["circuit"] for row in rows}
+    cases = [(name if name in names else f"epfl/{name}", title) for name, title in cases]
+    if not all(name in names for name, _ in cases):
+        print("latency plot skipped: the representative EPFL circuits are not in these results")
+        return
     fig, axes = plt.subplots(2, 2, figsize=(10, 6.5), layout="constrained")
     for ax, (circuit, title) in zip(axes.flat, cases):
         ends = []
